@@ -63,3 +63,50 @@ button {
   margin: 24px 0 8px;
   font-size: 64px;
 }
+
+.forecast {
+  margin-top: 32px;
+}
+
+.forecast h2 {
+  font-size: 20px;
+}
+
+.days {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.day {
+  background: white;
+  border-radius: 20px;
+  padding: 20px 12px;
+  text-align: center;
+}
+
+.day h3 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.icon {
+  font-size: 40px;
+  margin: 12px 0;
+}
+
+.degrees {
+  margin-top: 16px;
+  color: #606583;
+}
+
+.degrees strong {
+  color: #202547;
+}
+
+@media (max-width: 600px) {
+  .days {
+    grid-template-columns: 1fr;
+  }
+}
