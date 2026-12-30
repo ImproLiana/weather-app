@@ -1,7 +1,8 @@
 const refreshButton = document.querySelector('#refresh');
 const temperature = document.querySelector('.temperature');
 const description = document.querySelector('.description');
-const days = document.querySelectorAll('.day');
+const days = document.querySelector('.days');
+const hours = document.querySelector('.hours');
 
 const form = document.querySelector('form');
 const cityInput = document.querySelector('#city');
@@ -46,6 +47,53 @@ function showDetails(current, daily) {
   details.hidden = false;
 }
 
+function chance(value) {
+  return Number.isFinite(value) ? value + '%' : '—';
+}
+
+function showHours(hourly, time) {
+  const start = hourly.time.indexOf(time.slice(0, 13) + ':00');
+  if (start < 0 || start + 24 > hourly.time.length) throw new Error('Нет прогноза на сутки');
+
+  hours.innerHTML = '';
+  for (let i = start; i < start + 24; i++) {
+    const [icon, text] = getWeatherInfo(hourly.weather_code[i]);
+    const night = !hourly.is_day[i] && hourly.weather_code[i] <= 1;
+    const temp = hourly.temperature_2m[i];
+    const hour = document.createElement('div');
+    hour.className = 'hour';
+    hour.innerHTML = `
+      <b>${hourly.time[i].slice(11, 16)}</b>
+      <span role="img" aria-label="${text}" title="${text}">${night ? '🌙' : icon}</span>
+      <small>Осадки ${chance(hourly.precipitation_probability[i])}</small>
+      <strong>${Number.isFinite(temp) ? Math.round(temp) + ' °C' : '—'}</strong>`;
+    hours.append(hour);
+  }
+  hours.scrollLeft = 0;
+}
+
+function showDays(daily) {
+  days.innerHTML = '';
+  for (let i = 0; i < 10; i++) {
+    const max = daily.temperature_2m_max[i];
+    const min = daily.temperature_2m_min[i];
+    if (!Number.isFinite(max) || !Number.isFinite(min)) throw new Error('Неполный прогноз');
+
+    const date = new Date(daily.time[i] + 'T12:00');
+    const label = date.toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'short' });
+    const [icon, text] = getWeatherInfo(daily.weather_code[i]);
+    const day = document.createElement('article');
+    day.className = 'day';
+    day.innerHTML = `
+      <h3>${i === 0 ? 'Сегодня' : i === 1 ? 'Завтра' : label}</h3>
+      <p class="icon" aria-hidden="true">${icon}</p>
+      <p>${text}</p>
+      <small>Осадки ${chance(daily.precipitation_probability_max[i])}</small>
+      <p class="degrees"><strong>${Math.round(max)} °C</strong> / ${Math.round(min)} °C</p>`;
+    days.append(day);
+  }
+}
+
 async function loadWeather(latitude, longitude) {
   const id = ++weatherRequest;
   refreshButton.disabled = true;
@@ -59,7 +107,9 @@ async function loadWeather(latitude, longitude) {
     + ',pressure_msl,cloud_cover,visibility,uv_index,dew_point_2m,is_day,wind_direction_10m'
     + '&wind_speed_unit=ms'
     + '&daily=sunrise,sunset,precipitation_sum,weather_code,temperature_2m_max,temperature_2m_min'
-    + '&timezone=auto&forecast_days=3';
+    + ',precipitation_probability_max'
+    + '&hourly=temperature_2m,weather_code,precipitation_probability,is_day'
+    + '&timezone=auto&forecast_days=10';
 
   try {
     const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(15000) });
@@ -75,19 +125,8 @@ async function loadWeather(latitude, longitude) {
     temperature.textContent = Math.round(current.temperature_2m) + ' °C';
     description.textContent = getWeatherInfo(current.weather_code)[1];
 
-    for (let i = 0; i < days.length; i++) {
-      if (!Number.isFinite(daily.temperature_2m_max[i]) || !Number.isFinite(daily.temperature_2m_min[i])) {
-        throw new Error('Неполный прогноз');
-      }
-
-      const [icon, text] = getWeatherInfo(daily.weather_code[i]);
-      const max = Math.round(daily.temperature_2m_max[i]);
-      const min = Math.round(daily.temperature_2m_min[i]);
-
-      days[i].querySelector('.icon').textContent = icon;
-      days[i].querySelector('.condition').textContent = text;
-      days[i].querySelector('.degrees').innerHTML = `<strong>${max} °C</strong> / ${min} °C`;
-    }
+    showHours(data.hourly, current.time);
+    showDays(daily);
     showDetails(current, daily);
     forecast.hidden = false;
   } catch (error) {
