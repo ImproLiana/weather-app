@@ -1,24 +1,30 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ru">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Прогноз погоды</title>
-  <link rel="stylesheet" href="css/style.css">
-  <script src="js/script.js" defer></script>
-</head>
-<body>
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Прогноз погоды</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <canvas aria-hidden="true" id="sky"></canvas
+  ><canvas aria-hidden="true" id="rain"></canvas>
   <header>
-    <h1>Прогноз погоды</h1>
-    <button id="refresh" type="button" disabled>Обновить</button>
+    <button id="panel" aria-label="Города">◫</button><b>Погода</b>
+    <button id="pause" title="Остановить анимацию">Ⅱ</button>
+    <button id="refresh" disabled>Обновить</button>
   </header>
-
-  <main>
+  <aside>
     <form novalidate>
       <label for="city">Поиск города</label>
       <div class="search">
-        <input id="city" type="text" placeholder="Название города" required
-               list="cities" autocomplete="off" aria-describedby="city-error">
+        <input
+          id="city"
+          type="text"
+          placeholder="Название города"
+          required
+          list="cities"
+          autocomplete="off"
+          aria-describedby="city-error"
+        />
         <datalist id="cities"></datalist>
         <button type="submit">Добавить</button>
       </div>
@@ -26,35 +32,38 @@
     </form>
 
     <div class="city-buttons" role="group" aria-label="Мои города"></div>
-
-    <section class="weather">
-      <h2>Текущее местоположение</h2>
-      <p class="temperature">— °C</p>
-      <p class="description" role="status">Определяем местоположение…</p>
+  </aside>
+  <main>
+    <section>
+      <h1>Погода</h1>
+      <div id="temp"></div>
+      <div id="summary" role="status">Определяем местоположение…</div>
     </section>
-
-    <section class="details" aria-label="Подробности погоды" hidden>
-      <p>Ощущается как<strong id="feels"></strong></p>
-      <p>Ветер<strong id="wind"></strong></p>
-      <p>Порывы ветра<strong id="gusts"></strong></p>
-      <p>Влажность<strong id="humidity"></strong></p>
-      <p>Давление<strong id="pressure"></strong></p>
-      <p>Облачность<strong id="clouds"></strong></p>
-      <p>Видимость<strong id="visibility"></strong></p>
-      <p>УФ-индекс<strong id="uv"></strong></p>
-      <p>Осадки за день<strong id="precipitation"></strong></p>
-      <p>Точка росы<strong id="dew"></strong></p>
-      <p>Восход<strong id="sunrise"></strong></p>
-      <p>Закат<strong id="sunset"></strong></p>
-    </section>
-
-    <section class="forecast" hidden>
-      <h2>Ближайшие 24 часа</h2>
-      <div class="hours" tabindex="0" aria-label="Почасовой прогноз"></div>
-      <h2>Прогноз на 10 дней</h2>
-      <div class="days"></div>
-    </section>
-    <p>Данные погоды от <a href="https://open-meteo.com/">Open-Meteo</a></p>
+    <div class="grid" hidden>
+      <article id="feel"></article>
+      <article id="wind"></article>
+      <article id="hourly">
+        <nav>
+          <button data-tab="0">Температура</button
+          ><button data-tab="1">Осадки</button
+          ><button data-tab="2">Ветер</button>
+        </nav>
+        <h2>Погодные условия</h2>
+        <div id="hours" tabindex="0"></div>
+      </article>
+      <article id="moon"></article>
+      <article id="sun"></article>
+      <article id="week"></article>
+      <article id="chart"></article>
+      <article id="uv"></article>
+      <article id="average"></article>
+      <article id="water"></article>
+      <article id="sight"></article>
+      <article id="humidity"></article>
+      <article id="pressure"></article>
+    </div>
+    <footer id="note"></footer>
   </main>
-</body>
+  <script src="js/sky.js"></script>
+  <script src="js/script.js"></script>
 </html>

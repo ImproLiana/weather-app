@@ -1,149 +1,460 @@
-const refreshButton = document.querySelector('#refresh');
-const temperature = document.querySelector('.temperature');
-const description = document.querySelector('.description');
-const days = document.querySelector('.days');
-const hours = document.querySelector('.hours');
-
-const form = document.querySelector('form');
-const cityInput = document.querySelector('#city');
-const title = document.querySelector('.weather h2');
-const details = document.querySelector('.details');
-const forecast = document.querySelector('.forecast');
-
-function getWeatherInfo(code) {
-  if (code === 0) return ['☀️', 'Ясно'];
-  if (code === 1 || code === 2) return ['🌤️', 'Малооблачно'];
-  if (code === 3) return ['☁️', 'Пасмурно'];
-  if (code === 45 || code === 48) return ['🌫️', 'Туман'];
-  if (code >= 51 && code <= 57) return ['🌧️', 'Морось'];
-  if (code >= 61 && code <= 67) return ['🌧️', 'Дождь'];
-  if (code >= 80 && code <= 82) return ['🌧️', 'Ливень'];
-  if ([71, 73, 75, 77, 85, 86].includes(code)) return ['🌨️', 'Снег'];
-  if (code >= 95) return ['⛈️', 'Гроза'];
-  return ['—', 'Нет данных'];
+const names = [
+  '',
+  'Ясно',
+  'Ясно',
+  'Ясно',
+  'Облачно',
+  'Дождь',
+  'Снег',
+  'Гроза',
+  'Туман',
+];
+let tab = 0,
+  data;
+const round = Math.round,
+  deg = (x) => round(x) + '°',
+  text = (id, v) => ($(id).textContent = v);
+function icon(n, size = 28) {
+  let shape =
+    n === 3
+      ? '<path d="M25 22A13 13 0 0 1 11 5a12 12 0 1 0 14 17" fill="white"/>'
+      : n <= 2
+        ? '<circle cx="16" cy="16" r="7" fill="#ffdb72"/>' +
+          Array.from(
+            { length: 8 },
+            (_, i) =>
+              '<path d="M16 2v4" stroke="#ffdb72" stroke-width="2" transform="rotate(' +
+              45 * i +
+              ' 16 16)"/>',
+          ).join('')
+        : '<path fill="white" d="M7 20a6 6 0 0 1 0-12 9 9 0 0 1 17 2 5 5 0 0 1 1 10Z"/>';
+  if (n === 6)
+    shape =
+      '<path stroke="white" stroke-width="1.6" d="' +
+      [
+        'M16 1v30M3 8l26 16M3 24L29 8',
+        'M12 5l4 4 4-4M12 27l4-4 4 4M4 13l6-1-2-6M24 26l-2-6 6-1M4 19l6 1-2 6M24 6l-2 6 6 1',
+      ].join('') +
+      '"/>';
+  if (n === 5 || n === 8)
+    shape +=
+      '<path stroke="#74e1ff" stroke-width="2" d="' +
+      (n === 5 ? 'M10 22l-3 6m11-6-4 8m11-8-3 6' : 'M5 24h22M8 28h17') +
+      '"/>';
+  if (n === 7)
+    shape += '<path fill="#ffe071" d="M15 16h6l-5 7h5L10 32l4-7h-4Z"/>';
+  return (
+    '<svg viewBox="0 0 32 32" width="' +
+    size +
+    '" height="' +
+    size +
+    '">' +
+    shape +
+    '</svg>'
+  );
 }
-
-function showDetails(current, daily) {
-  function show(id, value, unit) {
-    document.getElementById(id).textContent = Number.isFinite(value) ? value + unit : '—';
+function kind(c, day = 1) {
+  return c < 2
+    ? day
+      ? 1
+      : 3
+    : c <= 3
+      ? 4
+      : c <= 48
+        ? 8
+        : c < 70
+          ? 5
+          : c < 80 || c === 85 || c === 86
+            ? 6
+            : c < 90
+              ? 5
+              : 7;
+}
+async function live(c) {
+  const url =
+    'https://api.open-meteo.com/v1/forecast?latitude=' +
+    c.latitude +
+    '&longitude=' +
+    c.longitude +
+    '&timezone=auto&wind_speed_unit=ms&forecast_days=10&current=temperature_2m,weather_code,is_day,apparent_temperature,wind_speed_10m,wind_direction_10m,wind_gusts_10m,relative_humidity_2m,dew_point_2m,pressure_msl,cloud_cover&hourly=temperature_2m,weather_code,is_day,precipitation_probability,wind_speed_10m,visibility,uv_index&daily=temperature_2m_min,temperature_2m_max,weather_code,precipitation_probability_max,sunrise,sunset,precipitation_sum';
+  let res = await fetch(url, {
+    signal: AbortSignal.timeout(12000),
+    cache: 'no-store',
+  });
+  if (!res.ok) throw Error();
+  let j = await res.json(),
+    x = j.current,
+    y = j.hourly,
+    d = j.daily,
+    k = y.time.findIndex((v) => v.slice(0, 13) === x.time.slice(0, 13));
+  if (
+    k < 0 ||
+    !Number.isFinite(x.temperature_2m) ||
+    d.time.length < 10 ||
+    y.time.length < k + 24
+  )
+    throw Error();
+  let hours = y.time
+    .slice(k, k + 24)
+    .map((v, i) => [
+      v.slice(11, 13),
+      y.temperature_2m[k + i],
+      kind(y.weather_code[k + i], y.is_day[k + i]),
+      y.precipitation_probability[k + i],
+      round(y.wind_speed_10m[k + i]),
+    ]);
+  let days = d.time.map((v, i) => [
+    kind(d.weather_code[i]),
+    d.temperature_2m_min[i],
+    d.temperature_2m_max[i],
+    d.precipitation_probability_max[i],
+  ]);
+  return {
+    a: x.temperature_2m,
+    n: kind(x.weather_code, x.is_day),
+    night: !x.is_day,
+    hours,
+    days,
+    date: d.time[0],
+    clock: x.time.slice(11),
+    feels: x.apparent_temperature,
+    wind: round(x.wind_speed_10m),
+    gust: round(x.wind_gusts_10m),
+    dir: x.wind_direction_10m,
+    rh: x.relative_humidity_2m,
+    dew: x.dew_point_2m,
+    pressure: round(x.pressure_msl * 0.75006),
+    vis: Math.round(y.visibility[k] / 100) / 10,
+    uv: round(y.uv_index[k]),
+    water: d.precipitation_sum[0],
+    rise: d.sunrise[0]?.slice(11) || '—',
+    set: d.sunset[0]?.slice(11) || '—',
+    cloud: x.cloud_cover,
+  };
+}
+const thumb = document.createElement('canvas');
+thumb.width = 300;
+thumb.height = 180;
+const ctx = thumb.getContext('2d');
+ctx.globalAlpha = 0.4;
+ctx.drawImage(clouds, 0, 0, 300, 180);
+const cloudImage = thumb.toDataURL();
+function hours() {
+  $('#hours').innerHTML = data.hours
+    .map(
+      ([time, a, n, p, v], i) =>
+        '<div class="hour">' +
+        (i ? time : 'Сейчас') +
+        icon(n, 23) +
+        '<span class="blue">' +
+        (p ? p + ' %' : ' ') +
+        '</span><b>' +
+        [deg(a), p + '%', v + ' м/с'][tab] +
+        '</b></div>',
+    )
+    .join('');
+  document
+    .querySelectorAll('nav button')
+    .forEach((b, i) => b.classList.toggle('active', i === tab));
+}
+function dial(angle, value, unit, compass) {
+  let ticks = '';
+  for (let i = 0; i < 72; i++)
+    if (compass || i < 27 || i > 45)
+      ticks +=
+        '<path d="M50 2v' +
+        (i % 6 ? 5 : 9) +
+        '" stroke="white" opacity=".42" transform="rotate(' +
+        i * 5 +
+        ' 50 50)"/>';
+  return (
+    '<div class="dial"><svg viewBox="0 0 100 100">' +
+    ticks +
+    '<path d="M50 1v22" stroke="white" stroke-width="3" transform="rotate(' +
+    angle +
+    ' 50 50)"/>' +
+    (compass
+      ? '<g fill="white" font-size="10" text-anchor="middle"><text x="50" y="21">С</text><text x="50" y="86">Ю</text><text x="17" y="54">З</text><text x="83" y="54">В</text></g>'
+      : '') +
+    '</svg><b>' +
+    value +
+    '<br><small>' +
+    unit +
+    '</small></b></div>'
+  );
+}
+function render() {
+  let d = data;
+  scene = d.n;
+  night = d.night;
+  const minutes = (time) =>
+    Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+  if (d.set && d.n === 1 && Math.abs(minutes(d.set) - minutes(d.clock)) < 40)
+    scene = 2;
+  draw();
+  $('#hours').scrollLeft = 0;
+  text('h1', activeCity.name);
+  text('#temp', deg(d.a));
+  $('#summary').innerHTML =
+    names[d.n] +
+    ' · Ощущается как ' +
+    deg(d.feels) +
+    '<br>Макс.: ' +
+    deg(d.days[0][2]) +
+    '  Мин.: ' +
+    deg(d.days[0][1]);
+  hours();
+  let min = Math.min(...d.days.map((x) => x[1])),
+    max = Math.max(...d.days.map((x) => x[2])),
+    scale = 100 / (max - min || 1);
+  $('#week').innerHTML =
+    '<label>▦　Прогноз на 10 дней</label>' +
+    d.days
+      .map(
+        ([n, l, h, p], i) =>
+          '<div class="day"><span>' +
+          (i
+            ? ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'][
+                (new Date(d.date).getUTCDay() + i) % 7
+              ]
+            : 'Сегодня') +
+          '</span><span class="blue">' +
+          icon(n, 19) +
+          (p ? p + '%' : '') +
+          '</span><span class="low">' +
+          deg(l) +
+          '</span><i><em style="margin-left:' +
+          (l - min) * scale +
+          '%;width:' +
+          Math.max(3, (h - l) * scale) +
+          '%"></em></i>' +
+          deg(h) +
+          '</div>',
+      )
+      .join('');
+  function card(id, label, body, foot = '') {
+    $('#' + id).innerHTML =
+      '<label>' +
+      label +
+      '</label>' +
+      body +
+      (foot ? '<p>' + foot + '</p>' : '');
   }
-
-  show('feels', current.apparent_temperature, ' °C');
-  show('wind', current.wind_speed_10m, ' м/с');
-  show('gusts', current.wind_gusts_10m, ' м/с');
-  show('humidity', current.relative_humidity_2m, ' %');
-  show('clouds', current.cloud_cover, ' %');
-  show('uv', current.uv_index, '');
-  show('dew', current.dew_point_2m, ' °C');
-  show('precipitation', daily.precipitation_sum?.[0], ' мм');
-
-  const pressure = current.pressure_msl;
-  const visibility = current.visibility;
-  show('pressure', pressure == null ? null : Math.round(pressure * 0.75006), ' мм рт. ст.');
-  show('visibility', visibility == null ? null : Math.round(visibility / 100) / 10, ' км');
-
-  document.getElementById('sunrise').textContent = daily.sunrise?.[0]?.slice(11, 16) || '—';
-  document.getElementById('sunset').textContent = daily.sunset?.[0]?.slice(11, 16) || '—';
-  details.hidden = false;
+  const big = (x) => '<strong>' + x + '</strong>',
+    bar = (v, bg) =>
+      '<div class="line" style="background:' +
+      bg +
+      '"><i style="left:' +
+      Math.min(96, v) +
+      '%"></i></div>';
+  card(
+    'feel',
+    '♨　Ощущ. как',
+    big(deg(d.feels)) +
+      '<b>Фактически: ' +
+      deg(d.a) +
+      '</b>' +
+      bar(
+        Math.max(0, 50 + (d.feels - d.a) * 4),
+        'linear-gradient(90deg,#6bd3ff,#fde0af)',
+      ),
+    'Разница: ' + deg(Math.abs(d.a - d.feels)),
+  );
+  card(
+    'wind',
+    '≋　Ветер',
+    dial(d.dir, d.wind, 'м/с', true),
+    'Порывы: ' + d.gust + ' м/с',
+  );
+  card(
+    'pressure',
+    '◴　Давление',
+    dial((d.pressure - 760) * 3, d.pressure, 'мм рт. ст.'),
+  );
+  card(
+    'humidity',
+    '◌　Влажность',
+    big(d.rh + ' %'),
+    'Точка росы: ' + deg(d.dew),
+  );
+  card(
+    'water',
+    '♧　Осадки',
+    big(d.water + ' мм'),
+    'За сегодня · вероятность ' + d.days[0][3] + '%',
+  );
+  card(
+    'sight',
+    '◉　Видимость',
+    big(d.vis + ' км'),
+    'Облачность: ' + d.cloud + '%',
+  );
+  card(
+    'average',
+    '↗　В среднем',
+    big(deg(d.days.reduce((s, v) => s + v[2], 0) / 10)),
+    'Средний максимум на 10 дней',
+  );
+  card(
+    'uv',
+    '☀　УФ-индекс',
+    big(d.uv) +
+      '<b>' +
+      (d.uv < 3
+        ? 'Низкий'
+        : d.uv < 6
+          ? 'Умеренный'
+          : d.uv < 8
+            ? 'Высокий'
+            : 'Очень высокий') +
+      '</b>' +
+      bar(
+        d.uv * 9,
+        'linear-gradient(90deg,#66ed92,#fff449,orange,#ff4991,#b75aff)',
+      ),
+  );
+  let phase =
+    ((Date.parse(d.date + 'T12:00Z') - Date.parse('2000-01-06T18:14Z')) /
+      86400000 /
+      29.53059) %
+    1;
+  card(
+    'moon',
+    phase > 0.5 ? 'Убывающая луна' : 'Растущая луна',
+    '<div class="moon"></div>',
+    'Освещено ≈ ' + round(50 - 50 * Math.cos(phase * 6.283)) + ' %',
+  );
+  $('.moon').style.boxShadow =
+    'inset ' +
+    (phase > 0.5 ? -1 : 1) * round(65 * Math.abs(phase - 0.5) * 2) +
+    'px 0 9px #16283ee0';
+  card(
+    'sun',
+    '☼　Восход',
+    big(d.rise || '—') +
+      '<svg viewBox="0 0 150 56" style="height:38%;margin:auto"><path d="M0 39H150" stroke="#ffffff70"/><path d="M0 54Q75 -40 150 54" stroke="#ffde92" stroke-width="3" fill="none"/></svg>',
+    'Закат: ' + (d.set || '—'),
+  );
+  let vals = d.hours.map((v) => v[1]),
+    lo = Math.min(...vals),
+    hi = Math.max(...vals),
+    points = vals.map((v, i) => [
+      i * 12 + 12,
+      141 - (90 * (v - lo)) / (hi - lo || 1),
+    ]);
+  $('#chart').innerHTML =
+    '<label>⌁　Температура · 24 часа</label>' +
+    big(deg(lo) + ' … ' + deg(hi)) +
+    '<svg viewBox="0 0 300 190"><defs><linearGradient id="fill" x2="0" y2="1"><stop stop-color="#65daff" stop-opacity=".5"/><stop offset="1" stop-color="#65daff" stop-opacity="0"/></linearGradient></defs><path d="M12 160L' +
+    points.join(' ') +
+    'L288 160Z" fill="url(#fill)"/><polyline points="' +
+    points.join(' ') +
+    '" fill="none" stroke="#87e5ff" stroke-width="3"/>' +
+    points
+      .map(([x, y], i) =>
+        i % 5
+          ? ''
+          : '<circle cx="' +
+            x +
+            '" cy="' +
+            y +
+            '" r="4" fill="white"/><g text-anchor="middle" fill="white" font-size="14"><text x="' +
+            x +
+            '" y="' +
+            (y - 14) +
+            '">' +
+            deg(vals[i]) +
+            '</text><text x="' +
+            x +
+            '" y="185">' +
+            d.hours[i][0] +
+            ':00</text></g>',
+      )
+      .join('') +
+    '</svg>';
+  $('#note').innerHTML =
+    'Прогноз на ' +
+    d.date +
+    ' · ' +
+    d.clock +
+    ' · <a href="https://open-meteo.com/">Open-Meteo</a>';
 }
 
-function chance(value) {
-  return Number.isFinite(value) ? value + '%' : '—';
-}
-
-function showHours(hourly, time) {
-  const start = hourly.time.indexOf(time.slice(0, 13) + ':00');
-  if (start < 0 || start + 24 > hourly.time.length) throw new Error('Нет прогноза на сутки');
-
-  hours.innerHTML = '';
-  for (let i = start; i < start + 24; i++) {
-    const [icon, text] = getWeatherInfo(hourly.weather_code[i]);
-    const night = !hourly.is_day[i] && hourly.weather_code[i] <= 1;
-    const temp = hourly.temperature_2m[i];
-    const hour = document.createElement('div');
-    hour.className = 'hour';
-    hour.innerHTML = `
-      <b>${hourly.time[i].slice(11, 16)}</b>
-      <span role="img" aria-label="${text}" title="${text}">${night ? '🌙' : icon}</span>
-      <small>Осадки ${chance(hourly.precipitation_probability[i])}</small>
-      <strong>${Number.isFinite(temp) ? Math.round(temp) + ' °C' : '—'}</strong>`;
-    hours.append(hour);
+$('nav').onclick = (e) => {
+  if (data && e.target.tagName === 'BUTTON') {
+    tab = +e.target.dataset.tab;
+    hours();
   }
-  hours.scrollLeft = 0;
+};
+$('#panel').onclick = () => document.body.classList.toggle('toggle');
+const refreshButton = $('#refresh');
+const title = $('h1');
+const description = $('#summary');
+const form = $('form');
+const cityInput = $('#city');
+function showCityForm() {
+  if (activeCity) return;
+  description.textContent = 'Введите город вручную';
+  if (innerWidth <= 1000) document.body.classList.add('toggle');
 }
-
-function showDays(daily) {
-  days.innerHTML = '';
-  for (let i = 0; i < 10; i++) {
-    const max = daily.temperature_2m_max[i];
-    const min = daily.temperature_2m_min[i];
-    if (!Number.isFinite(max) || !Number.isFinite(min)) throw new Error('Неполный прогноз');
-
-    const date = new Date(daily.time[i] + 'T12:00');
-    const label = date.toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'short' });
-    const [icon, text] = getWeatherInfo(daily.weather_code[i]);
-    const day = document.createElement('article');
-    day.className = 'day';
-    day.innerHTML = `
-      <h3>${i === 0 ? 'Сегодня' : i === 1 ? 'Завтра' : label}</h3>
-      <p class="icon" aria-hidden="true">${icon}</p>
-      <p>${text}</p>
-      <small>Осадки ${chance(daily.precipitation_probability_max[i])}</small>
-      <p class="degrees"><strong>${Math.round(max)} °C</strong> / ${Math.round(min)} °C</p>`;
-    days.append(day);
-  }
+function updateButton(city, d) {
+  const button = cityButtons.children[cities.indexOf(city)];
+  const colors = palette[d.night ? 3 : d.n];
+  button.style.background =
+    'linear-gradient(#14253a22,#10263c77),url(' +
+    cloudImage +
+    ') center / cover,linear-gradient(130deg,' +
+    colors[0] +
+    ',' +
+    colors[1] +
+    ')';
+  button.innerHTML =
+    '<strong>' +
+    deg(d.a) +
+    '</strong><b></b>' +
+    d.clock +
+    '<small>' +
+    names[d.n] +
+    '<span>↑ ' +
+    deg(d.days[0][2]) +
+    ' ↓ ' +
+    deg(d.days[0][1]) +
+    '</span></small>';
+  button.querySelector('b').textContent = city.name;
 }
-
-async function loadWeather(latitude, longitude) {
+async function loadWeather(city) {
   const id = ++weatherRequest;
   refreshButton.disabled = true;
+  $('.grid').hidden = true;
+  text('#temp', '');
+  text('#note', '');
   description.textContent = 'Загружаем погоду…';
-  forecast.hidden = true;
-  details.hidden = true;
-  temperature.textContent = '— °C';
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}`
-    + '&current=temperature_2m,weather_code'
-    + ',apparent_temperature,wind_speed_10m,wind_gusts_10m,relative_humidity_2m'
-    + ',pressure_msl,cloud_cover,visibility,uv_index,dew_point_2m,is_day,wind_direction_10m'
-    + '&wind_speed_unit=ms'
-    + '&daily=sunrise,sunset,precipitation_sum,weather_code,temperature_2m_max,temperature_2m_min'
-    + ',precipitation_probability_max'
-    + '&hourly=temperature_2m,weather_code,precipitation_probability,is_day'
-    + '&timezone=auto&forecast_days=10';
-
   try {
-    const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(15000) });
-    if (!response.ok) throw new Error('Ошибка запроса');
-
-    const data = await response.json();
+    const result = await live(city);
     if (id !== weatherRequest) return;
-    const current = data.current;
-    const daily = data.daily;
-
-    if (!Number.isFinite(current.temperature_2m)) throw new Error('Нет температуры');
-
-    temperature.textContent = Math.round(current.temperature_2m) + ' °C';
-    description.textContent = getWeatherInfo(current.weather_code)[1];
-
-    showHours(data.hourly, current.time);
-    showDays(daily);
-    showDetails(current, daily);
-    forecast.hidden = false;
+    data = result;
+    updateButton(city, data);
+    render();
+    $('.grid').hidden = false;
   } catch (error) {
-    if (id !== weatherRequest) return;
-    temperature.textContent = '— °C';
-    description.textContent = 'Не удалось загрузить погоду. Нажмите «Обновить», чтобы попробовать ещё раз.';
+    if (id === weatherRequest)
+      description.textContent =
+        'Не удалось загрузить погоду. Нажмите «Обновить».';
   } finally {
     if (id === weatherRequest) refreshButton.disabled = false;
   }
 }
-
-function showCityForm() {
-  if (activeCity) return;
-  description.textContent = 'Введите город вручную';
-  title.textContent = 'Выберите город';
+async function loadOtherCities() {
+  for (const city of cities) {
+    if (city === activeCity) continue;
+    try {
+      const result = await live(city);
+      if (city !== activeCity) updateButton(city, result);
+    } catch (error) {
+      console.warn('Прогноз недоступен', city.name);
+    }
+  }
 }
-
 const cityList = document.querySelector('#cities');
 const cityError = document.querySelector('#city-error');
 const cityButtons = document.querySelector('.city-buttons');
@@ -155,7 +466,8 @@ let timer;
 let requestId = 0;
 
 refreshButton.addEventListener('click', () => {
-  if (activeCity) loadWeather(activeCity.latitude, activeCity.longitude);
+  if (activeCity) loadWeather(activeCity);
+  loadOtherCities();
 });
 
 function selectCity(city) {
@@ -165,11 +477,12 @@ function selectCity(city) {
   for (let i = 0; i < cities.length; i++) {
     cityButtons.children[i].setAttribute('aria-pressed', cities[i] === city);
   }
-  loadWeather(city.latitude, city.longitude);
+  loadWeather(city);
+  if (innerWidth <= 1000) document.body.classList.remove('toggle');
 }
 
 function addCity(city) {
-  const existing = cities.find(item => item.id === city.id);
+  const existing = cities.find((item) => item.id === city.id);
   if (existing) {
     selectCity(existing);
     return;
@@ -177,6 +490,7 @@ function addCity(city) {
 
   createCityButton(city);
   if (city.id === 'gps' && activeCity) {
+    loadOtherCities();
     saveCities();
   } else {
     selectCity(city);
@@ -187,6 +501,7 @@ function createCityButton(city) {
   cities.push(city);
   const button = document.createElement('button');
   button.type = 'button';
+  button.className = 'city';
   button.textContent = city.name;
   button.title = fullName(city);
   button.addEventListener('click', () => selectCity(city));
@@ -210,12 +525,13 @@ function restoreCities() {
 
     for (const city of data.cities) {
       if (!city || !city.name || !city.id) continue;
-      if (!Number.isFinite(city.latitude) || !Number.isFinite(city.longitude)) continue;
-      if (!cities.some(item => item.id === city.id)) createCityButton(city);
+      if (!Number.isFinite(city.latitude) || !Number.isFinite(city.longitude))
+        continue;
+      if (!cities.some((item) => item.id === city.id)) createCityButton(city);
     }
 
     if (cities.length) {
-      const selected = cities.find(city => city.id === data.activeId);
+      const selected = cities.find((city) => city.id === data.activeId);
       selectCity(selected || cities[0]);
     }
   } catch (error) {
@@ -224,16 +540,21 @@ function restoreCities() {
 }
 
 restoreCities();
+loadOtherCities();
 
 if (!activeCity && navigator.geolocation) {
-  navigator.geolocation.getCurrentPosition(position => {
-    addCity({
-      id: 'gps',
-      name: 'Текущее местоположение',
-      latitude: position.coords.latitude,
-      longitude: position.coords.longitude
-    });
-  }, showCityForm, { timeout: 10000 });
+  navigator.geolocation.getCurrentPosition(
+    (position) => {
+      addCity({
+        id: 'gps',
+        name: 'Текущее местоположение',
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude,
+      });
+    },
+    showCityForm,
+    { timeout: 10000 },
+  );
 } else if (!activeCity) {
   showCityForm();
 }
@@ -246,15 +567,19 @@ async function searchCities(city) {
   const id = ++requestId;
   cityError.textContent = 'Ищем город…';
   try {
-    const url = 'https://geocoding-api.open-meteo.com/v1/search?name='
-      + encodeURIComponent(city) + '&count=10&language=ru';
+    const url =
+      'https://geocoding-api.open-meteo.com/v1/search?name=' +
+      encodeURIComponent(city) +
+      '&count=10&language=ru';
     const response = await fetch(url, { signal: AbortSignal.timeout(15000) });
     if (!response.ok) throw new Error('Ошибка поиска');
 
     const data = await response.json();
     if (id !== requestId) return;
 
-    places = (data.results || []).filter(place => place.feature_code.startsWith('PPL'));
+    places = (data.results || []).filter((place) =>
+      place.feature_code?.startsWith('PPL'),
+    );
     cityList.innerHTML = '';
     for (const place of places) {
       const option = document.createElement('option');
@@ -265,7 +590,8 @@ async function searchCities(city) {
     cityError.textContent = places.length ? '' : 'Город не найден';
     return places;
   } catch (error) {
-    if (id === requestId) cityError.textContent = 'Ошибка поиска. Попробуйте ещё раз';
+    if (id === requestId)
+      cityError.textContent = 'Ошибка поиска. Попробуйте ещё раз';
   }
 }
 
@@ -274,7 +600,7 @@ cityInput.addEventListener('input', () => {
   requestId++;
   cityError.textContent = '';
   const city = cityInput.value.trim();
-  if (places.some(place => fullName(place) === city)) return;
+  if (places.some((place) => fullName(place) === city)) return;
 
   places = [];
   cityList.innerHTML = '';
@@ -283,7 +609,7 @@ cityInput.addEventListener('input', () => {
   }
 });
 
-form.addEventListener('submit', async event => {
+form.addEventListener('submit', async (event) => {
   event.preventDefault();
   clearTimeout(timer);
   const city = cityInput.value.trim();
@@ -292,11 +618,13 @@ form.addEventListener('submit', async event => {
     return;
   }
 
-  if (!places.length && !await searchCities(city)) return;
+  if (!places.length && !(await searchCities(city))) return;
   if (!places.length) return;
 
-  const matches = places.filter(place =>
-    fullName(place) === city || place.name.toLowerCase() === city.toLowerCase()
+  const matches = places.filter(
+    (place) =>
+      fullName(place) === city ||
+      place.name.toLowerCase() === city.toLowerCase(),
   );
   if (matches.length !== 1) {
     cityError.textContent = 'Выберите город из списка';
