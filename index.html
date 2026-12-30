@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Прогноз погоды</title>
   <link rel="stylesheet" href="css/style.css">
+  <script src="js/script.js" defer></script>
 </head>
 <body>
   <header>
@@ -23,8 +24,8 @@
 
     <section class="weather">
       <h2>Санкт-Петербург</h2>
-      <p class="temperature">−3 °C</p>
-      <p>Сегодня, небольшой снег</p>
+      <p class="temperature">— °C</p>
+      <p class="description">Загрузка…</p>
     </section>
 
     <section class="forecast">
@@ -32,24 +33,25 @@
       <div class="days">
         <article class="day">
           <h3>Сегодня</h3>
-          <p class="icon" aria-hidden="true">🌨️</p>
-          <p>Небольшой снег</p>
-          <p class="degrees"><strong>−3 °C</strong> / −7 °C</p>
+          <p class="icon" aria-hidden="true">—</p>
+          <p class="condition">—</p>
+          <p class="degrees">— / —</p>
         </article>
         <article class="day">
           <h3>Завтра</h3>
-          <p class="icon" aria-hidden="true">☁️</p>
-          <p>Облачно</p>
-          <p class="degrees"><strong>−2 °C</strong> / −5 °C</p>
+          <p class="icon" aria-hidden="true">—</p>
+          <p class="condition">—</p>
+          <p class="degrees">— / —</p>
         </article>
         <article class="day">
           <h3>Послезавтра</h3>
-          <p class="icon" aria-hidden="true">☀️</p>
-          <p>Ясно</p>
-          <p class="degrees"><strong>−4 °C</strong> / −9 °C</p>
+          <p class="icon" aria-hidden="true">—</p>
+          <p class="condition">—</p>
+          <p class="degrees">— / —</p>
         </article>
       </div>
     </section>
+    <p>Данные погоды от <a href="https://open-meteo.com/">Open-Meteo</a></p>
   </main>
 </body>
 </html>
