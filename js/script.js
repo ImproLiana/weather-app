@@ -75,6 +75,7 @@ let requestId = 0;
 
 function selectCity(city) {
   activeCity = city;
+  saveCities();
   title.textContent = city.name;
   for (let i = 0; i < cities.length; i++) {
     cityButtons.children[i].setAttribute('aria-pressed', cities[i] === city);
@@ -89,19 +90,57 @@ function addCity(city) {
     return;
   }
 
+  createCityButton(city);
+  if (city.id === 'gps' && activeCity) {
+    saveCities();
+  } else {
+    selectCity(city);
+  }
+}
+
+function createCityButton(city) {
   cities.push(city);
   const button = document.createElement('button');
   button.type = 'button';
   button.textContent = city.name;
   button.title = fullName(city);
   button.addEventListener('click', () => selectCity(city));
+  button.setAttribute('aria-pressed', false);
   cityButtons.append(button);
-
-  if (city.id !== 'gps' || !activeCity) selectCity(city);
-  else button.setAttribute('aria-pressed', false);
 }
 
-if (navigator.geolocation) {
+function saveCities() {
+  try {
+    const data = { cities, activeId: activeCity.id };
+    localStorage.setItem('weatherCities', JSON.stringify(data));
+  } catch (error) {
+    console.warn('Не удалось сохранить города', error);
+  }
+}
+
+function restoreCities() {
+  try {
+    const data = JSON.parse(localStorage.getItem('weatherCities'));
+    if (!data || !Array.isArray(data.cities)) return;
+
+    for (const city of data.cities) {
+      if (!city || !city.name || !city.id) continue;
+      if (!Number.isFinite(city.latitude) || !Number.isFinite(city.longitude)) continue;
+      if (!cities.some(item => item.id === city.id)) createCityButton(city);
+    }
+
+    if (cities.length) {
+      const selected = cities.find(city => city.id === data.activeId);
+      selectCity(selected || cities[0]);
+    }
+  } catch (error) {
+    console.warn('Не удалось восстановить города', error);
+  }
+}
+
+restoreCities();
+
+if (!activeCity && navigator.geolocation) {
   navigator.geolocation.getCurrentPosition(position => {
     addCity({
       id: 'gps',
@@ -110,7 +149,7 @@ if (navigator.geolocation) {
       longitude: position.coords.longitude
     });
   }, showCityForm, { timeout: 10000 });
-} else {
+} else if (!activeCity) {
   showCityForm();
 }
 
