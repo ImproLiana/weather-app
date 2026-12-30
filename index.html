@@ -14,12 +14,15 @@
   </header>
 
   <main>
-    <form hidden>
-      <label for="city">Введите город вручную</label>
+    <form novalidate>
+      <label for="city">Поиск города</label>
       <div class="search">
-        <input id="city" type="text" placeholder="Название города" required>
+        <input id="city" type="text" placeholder="Название города" required
+               list="cities" autocomplete="off" aria-describedby="city-error">
+        <datalist id="cities"></datalist>
         <button type="submit">Показать</button>
       </div>
+      <p id="city-error" role="alert"></p>
     </form>
 
     <section class="weather">

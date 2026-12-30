@@ -21,6 +21,7 @@ function getWeatherInfo(code) {
 }
 
 async function loadWeather(latitude, longitude) {
+  button.disabled = true;
   description.textContent = 'Загружаем погоду…';
   forecast.hidden = true;
   temperature.textContent = '— °C';
@@ -52,53 +53,102 @@ async function loadWeather(latitude, longitude) {
     forecast.hidden = false;
   } catch (error) {
     description.textContent = 'Не удалось загрузить погоду';
+  } finally {
+    button.disabled = false;
   }
 }
 
 function showCityForm() {
-  form.hidden = false;
+  if (citySelected) return;
+  description.textContent = 'Введите город вручную';
   title.textContent = 'Выберите город';
-  description.textContent = 'Не удалось определить местоположение';
 }
+
+const cityList = document.querySelector('#cities');
+const cityError = document.querySelector('#city-error');
+const button = form.querySelector('button');
+let citySelected = false;
+let places = [];
+let timer;
+let requestId = 0;
 
 if (navigator.geolocation) {
   navigator.geolocation.getCurrentPosition(position => {
-    loadWeather(position.coords.latitude, position.coords.longitude);
+    if (!citySelected) {
+      loadWeather(position.coords.latitude, position.coords.longitude);
+    }
   }, showCityForm, { timeout: 10000 });
 } else {
   showCityForm();
 }
 
-form.addEventListener('submit', async event => {
-  event.preventDefault();
-  const city = cityInput.value.trim();
-  if (!city) return;
+function fullName(place) {
+  return [place.name, place.admin1, place.country].filter(Boolean).join(', ');
+}
 
-  const button = form.querySelector('button');
-  button.disabled = true;
-  description.textContent = 'Ищем город…';
-  forecast.hidden = true;
-  temperature.textContent = '— °C';
-  title.textContent = 'Выберите город';
-
+async function searchCities(city) {
+  const id = ++requestId;
   try {
     const url = 'https://geocoding-api.open-meteo.com/v1/search?name='
-      + encodeURIComponent(city) + '&count=1&language=ru';
+      + encodeURIComponent(city) + '&count=10&language=ru';
     const response = await fetch(url);
     if (!response.ok) throw new Error('Ошибка поиска');
 
     const data = await response.json();
-    if (!data.results || !data.results.length) {
-      description.textContent = 'Город не найден';
-      return;
+    if (id !== requestId) return;
+
+    places = (data.results || []).filter(place => place.feature_code.startsWith('PPL'));
+    cityList.innerHTML = '';
+    for (const place of places) {
+      const option = document.createElement('option');
+      option.value = fullName(place);
+      cityList.append(option);
     }
 
-    const place = data.results[0];
-    title.textContent = place.name;
-    await loadWeather(place.latitude, place.longitude);
+    cityError.textContent = places.length ? '' : 'Город не найден';
+    return places;
   } catch (error) {
-    description.textContent = 'Не удалось найти город. Попробуйте ещё раз';
-  } finally {
-    button.disabled = false;
+    if (id === requestId) cityError.textContent = 'Ошибка поиска. Попробуйте ещё раз';
   }
+}
+
+cityInput.addEventListener('input', () => {
+  clearTimeout(timer);
+  requestId++;
+  cityError.textContent = '';
+  const city = cityInput.value.trim();
+  if (places.some(place => fullName(place) === city)) return;
+
+  places = [];
+  cityList.innerHTML = '';
+  if (city.length >= 2) {
+    timer = setTimeout(() => searchCities(city), 300);
+  }
+});
+
+form.addEventListener('submit', async event => {
+  event.preventDefault();
+  clearTimeout(timer);
+  const city = cityInput.value.trim();
+  if (city.length < 2) {
+    cityError.textContent = 'Введите хотя бы две буквы';
+    return;
+  }
+
+  if (!places.length && !await searchCities(city)) return;
+  if (!places.length || button.disabled) return;
+
+  const matches = places.filter(place =>
+    fullName(place) === city || place.name.toLowerCase() === city.toLowerCase()
+  );
+  if (matches.length !== 1) {
+    cityError.textContent = 'Выберите город из списка';
+    return;
+  }
+
+  const place = matches[0];
+  citySelected = true;
+  cityError.textContent = '';
+  title.textContent = place.name;
+  loadWeather(place.latitude, place.longitude);
 });

@@ -110,3 +110,9 @@ button {
     grid-template-columns: 1fr;
   }
 }
+
+#city-error {
+  margin-top: 6px;
+  color: #aa2341;
+  font-size: 14px;
+}
