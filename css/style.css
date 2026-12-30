@@ -116,3 +116,27 @@ button {
   color: #aa2341;
   font-size: 14px;
 }
+
+.city-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.city-buttons:not(:empty) {
+  margin-top: 20px;
+}
+
+.city-buttons button {
+  background: white;
+  color: #30386b;
+  border: 1px solid #c8cde4;
+  border-radius: 24px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.city-buttons button[aria-pressed="true"] {
+  background: #30386b;
+  color: white;
+}
