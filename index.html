@@ -14,21 +14,21 @@
   </header>
 
   <main>
-    <form>
-      <label for="city">Добавить город</label>
+    <form hidden>
+      <label for="city">Введите город вручную</label>
       <div class="search">
-        <input id="city" type="text" placeholder="Название города">
-        <button type="submit" disabled>Добавить</button>
+        <input id="city" type="text" placeholder="Название города" required>
+        <button type="submit">Показать</button>
       </div>
     </form>
 
     <section class="weather">
-      <h2>Санкт-Петербург</h2>
+      <h2>Текущее местоположение</h2>
       <p class="temperature">— °C</p>
-      <p class="description">Загрузка…</p>
+      <p class="description" role="status">Определяем местоположение…</p>
     </section>
 
-    <section class="forecast">
+    <section class="forecast" hidden>
       <h2>Прогноз на 3 дня</h2>
       <div class="days">
         <article class="day">
