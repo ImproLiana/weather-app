@@ -146,3 +146,23 @@ button:disabled {
   background: #30386b;
   color: white;
 }
+
+.details:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.details p {
+  background: white;
+  border-radius: 16px;
+  padding: 14px;
+  font-size: 14px;
+}
+
+.details strong {
+  display: block;
+  margin-top: 8px;
+  font-size: 18px;
+}

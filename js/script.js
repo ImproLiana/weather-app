@@ -6,6 +6,7 @@ const days = document.querySelectorAll('.day');
 const form = document.querySelector('form');
 const cityInput = document.querySelector('#city');
 const title = document.querySelector('.weather h2');
+const details = document.querySelector('.details');
 const forecast = document.querySelector('.forecast');
 
 function getWeatherInfo(code) {
@@ -21,15 +22,43 @@ function getWeatherInfo(code) {
   return ['—', 'Нет данных'];
 }
 
+function showDetails(current, daily) {
+  function show(id, value, unit) {
+    document.getElementById(id).textContent = Number.isFinite(value) ? value + unit : '—';
+  }
+
+  show('feels', current.apparent_temperature, ' °C');
+  show('wind', current.wind_speed_10m, ' м/с');
+  show('gusts', current.wind_gusts_10m, ' м/с');
+  show('humidity', current.relative_humidity_2m, ' %');
+  show('clouds', current.cloud_cover, ' %');
+  show('uv', current.uv_index, '');
+  show('dew', current.dew_point_2m, ' °C');
+  show('precipitation', daily.precipitation_sum?.[0], ' мм');
+
+  const pressure = current.pressure_msl;
+  const visibility = current.visibility;
+  show('pressure', pressure == null ? null : Math.round(pressure * 0.75006), ' мм рт. ст.');
+  show('visibility', visibility == null ? null : Math.round(visibility / 100) / 10, ' км');
+
+  document.getElementById('sunrise').textContent = daily.sunrise?.[0]?.slice(11, 16) || '—';
+  document.getElementById('sunset').textContent = daily.sunset?.[0]?.slice(11, 16) || '—';
+  details.hidden = false;
+}
+
 async function loadWeather(latitude, longitude) {
   const id = ++weatherRequest;
   refreshButton.disabled = true;
   description.textContent = 'Загружаем погоду…';
   forecast.hidden = true;
+  details.hidden = true;
   temperature.textContent = '— °C';
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}`
     + '&current=temperature_2m,weather_code'
-    + '&daily=weather_code,temperature_2m_max,temperature_2m_min'
+    + ',apparent_temperature,wind_speed_10m,wind_gusts_10m,relative_humidity_2m'
+    + ',pressure_msl,cloud_cover,visibility,uv_index,dew_point_2m,is_day,wind_direction_10m'
+    + '&wind_speed_unit=ms'
+    + '&daily=sunrise,sunset,precipitation_sum,weather_code,temperature_2m_max,temperature_2m_min'
     + '&timezone=auto&forecast_days=3';
 
   try {
@@ -59,6 +88,7 @@ async function loadWeather(latitude, longitude) {
       days[i].querySelector('.condition').textContent = text;
       days[i].querySelector('.degrees').innerHTML = `<strong>${max} °C</strong> / ${min} °C`;
     }
+    showDetails(current, daily);
     forecast.hidden = false;
   } catch (error) {
     if (id !== weatherRequest) return;
