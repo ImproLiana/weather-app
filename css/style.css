@@ -50,6 +50,12 @@ button {
   background: #30386b;
   color: white;
   border: none;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
 }
 
 .weather {

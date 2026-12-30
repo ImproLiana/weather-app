@@ -1,3 +1,4 @@
+const refreshButton = document.querySelector('#refresh');
 const temperature = document.querySelector('.temperature');
 const description = document.querySelector('.description');
 const days = document.querySelectorAll('.day');
@@ -22,6 +23,7 @@ function getWeatherInfo(code) {
 
 async function loadWeather(latitude, longitude) {
   const id = ++weatherRequest;
+  refreshButton.disabled = true;
   description.textContent = 'Загружаем погоду…';
   forecast.hidden = true;
   temperature.textContent = '— °C';
@@ -31,7 +33,7 @@ async function loadWeather(latitude, longitude) {
     + '&timezone=auto&forecast_days=3';
 
   try {
-    const response = await fetch(url);
+    const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(15000) });
     if (!response.ok) throw new Error('Ошибка запроса');
 
     const data = await response.json();
@@ -39,10 +41,16 @@ async function loadWeather(latitude, longitude) {
     const current = data.current;
     const daily = data.daily;
 
+    if (!Number.isFinite(current.temperature_2m)) throw new Error('Нет температуры');
+
     temperature.textContent = Math.round(current.temperature_2m) + ' °C';
     description.textContent = getWeatherInfo(current.weather_code)[1];
 
     for (let i = 0; i < days.length; i++) {
+      if (!Number.isFinite(daily.temperature_2m_max[i]) || !Number.isFinite(daily.temperature_2m_min[i])) {
+        throw new Error('Неполный прогноз');
+      }
+
       const [icon, text] = getWeatherInfo(daily.weather_code[i]);
       const max = Math.round(daily.temperature_2m_max[i]);
       const min = Math.round(daily.temperature_2m_min[i]);
@@ -53,7 +61,11 @@ async function loadWeather(latitude, longitude) {
     }
     forecast.hidden = false;
   } catch (error) {
-    if (id === weatherRequest) description.textContent = 'Не удалось загрузить погоду';
+    if (id !== weatherRequest) return;
+    temperature.textContent = '— °C';
+    description.textContent = 'Не удалось загрузить погоду. Нажмите «Обновить», чтобы попробовать ещё раз.';
+  } finally {
+    if (id === weatherRequest) refreshButton.disabled = false;
   }
 }
 
@@ -72,6 +84,10 @@ let weatherRequest = 0;
 let places = [];
 let timer;
 let requestId = 0;
+
+refreshButton.addEventListener('click', () => {
+  if (activeCity) loadWeather(activeCity.latitude, activeCity.longitude);
+});
 
 function selectCity(city) {
   activeCity = city;
@@ -159,10 +175,11 @@ function fullName(place) {
 
 async function searchCities(city) {
   const id = ++requestId;
+  cityError.textContent = 'Ищем город…';
   try {
     const url = 'https://geocoding-api.open-meteo.com/v1/search?name='
       + encodeURIComponent(city) + '&count=10&language=ru';
-    const response = await fetch(url);
+    const response = await fetch(url, { signal: AbortSignal.timeout(15000) });
     if (!response.ok) throw new Error('Ошибка поиска');
 
     const data = await response.json();
