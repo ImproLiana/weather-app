@@ -537,3 +537,33 @@ h1 {
   max-width: 100%;
   min-height: 0;
 }
+
+#panel, .remove-city {
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+
+.city-row {
+  position: relative;
+  margin-top: 11px;
+}
+
+.city-row .city {
+  margin-top: 0;
+}
+
+.remove-city {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  width: 30px;
+  height: 30px;
+  font-size: 21px;
+  line-height: 1;
+  background: #16223366;
+}
+
+.remove-city:hover {
+  background: #a73249;
+}

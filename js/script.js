@@ -398,7 +398,9 @@ function showCityForm() {
   if (innerWidth <= 1000) document.body.classList.add('toggle');
 }
 function updateButton(city, d) {
-  const button = cityButtons.children[cities.indexOf(city)];
+  const row = cityButtons.children[cities.indexOf(city)];
+  if (!row) return;
+  const button = row.querySelector('.city');
   const colors = palette[d.night ? 3 : d.n];
   button.style.background =
     'linear-gradient(#14253a22,#10263c77),url(' +
@@ -475,7 +477,7 @@ function selectCity(city) {
   saveCities();
   title.textContent = city.name;
   for (let i = 0; i < cities.length; i++) {
-    cityButtons.children[i].setAttribute('aria-pressed', cities[i] === city);
+    cityButtons.children[i].querySelector('.city').setAttribute('aria-pressed', cities[i] === city);
   }
   loadWeather(city);
   if (innerWidth <= 1000) document.body.classList.remove('toggle');
@@ -506,12 +508,52 @@ function createCityButton(city) {
   button.title = fullName(city);
   button.addEventListener('click', () => selectCity(city));
   button.setAttribute('aria-pressed', false);
-  cityButtons.append(button);
+  const row = document.createElement('div');
+  row.className = 'city-row';
+  row.append(button);
+  if (city.id !== 'gps') {
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'remove-city';
+    remove.title = 'Удалить из избранного: ' + fullName(city);
+    remove.setAttribute('aria-label', remove.title);
+    remove.textContent = '×';
+    remove.onclick = () => removeCity(city);
+    row.append(remove);
+  }
+  cityButtons.append(row);
+}
+
+function removeCity(city) {
+  const index = cities.indexOf(city);
+  if (index < 0) return;
+  cities.splice(index, 1);
+  cityButtons.children[index].remove();
+
+  if (city !== activeCity) {
+    saveCities();
+  } else if (cities.length) {
+    selectCity(cities[index] || cities[index - 1]);
+  } else {
+    weatherRequest++;
+    activeCity = null;
+    saveCities();
+    refreshButton.disabled = true;
+    $('.grid').hidden = true;
+    text('h1', 'Погода');
+    text('#temp', '');
+    text('#note', '');
+    scene = 4;
+    night = false;
+    draw();
+    showCityForm();
+    cityInput.focus();
+  }
 }
 
 function saveCities() {
   try {
-    const data = { cities, activeId: activeCity.id };
+    const data = { cities, activeId: activeCity?.id };
     localStorage.setItem('weatherCities', JSON.stringify(data));
   } catch (error) {
     console.warn('Не удалось сохранить города', error);
